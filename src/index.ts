@@ -7,9 +7,9 @@ const app = express();
 
 app.use(express.json());
 
-app.use("/api/auth", authRouter);
-app.use("/api/hotels", hotelRouter);
-app.use("/api/bookings", bookingRouter);
-app.use("/api/reviews", reviewRouter);
+app.use("/api/v1/auth", authRouter);
+app.use("/api/v1/hotels", hotelRouter);
+app.use("/api/v1/bookings", bookingRouter);
+app.use("/api/v1/reviews", reviewRouter);
 
 app.listen(3000);
