@@ -372,7 +372,7 @@ model Reviews {
 
 The frontend UI is in a separate repository:
 
-🔗 [hotelBooking-frontend](https://github.com/adeebik/hotelBooking-frontend)
+🔗 [hotelBooking-frontend](https://github.com/adeebik/hotel-fe)
 
 ---
 
