@@ -90,7 +90,12 @@ model reviews {
   hotel_id    String
   booking_id  String
   rating      Int
+  title       String?
   comment     String
+  cleanliness Int?
+  service     Int?
+  location    Int?
+  value       Int?
   created_at  DateTime  @default(now())
 
   user        users     @relation(fields: [user_id], references: [id])

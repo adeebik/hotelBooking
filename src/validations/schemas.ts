@@ -40,5 +40,10 @@ export const createBookingSchema = z.object({
 export const ReviewSchema = z.object({
   bookingId: z.string().min(1),
   rating: z.int().min(1).max(5),
+  title: z.string().optional(),
   comment: z.string().min(1),
+  cleanliness: z.int().min(1).max(5).optional(),
+  service: z.int().min(1).max(5).optional(),
+  location: z.int().min(1).max(5).optional(),
+  value: z.int().min(1).max(5).optional(),
 });

@@ -188,6 +188,7 @@ export const allHotels = async (
       where,
       select: {
         id: true,
+        owner_id: true,
         city: true,
         name: true,
         description: true,
@@ -197,10 +198,14 @@ export const allHotels = async (
         total_reviews: true,
         rooms: {
           select: {
+            id: true,
+            room_number: true,
+            room_type: true,
             price_per_night: true,
+            max_occupancy: true,
           },
           orderBy: {
-            price_per_night: "asc",
+            room_number: "asc",
           },
         },
       },
@@ -210,6 +215,7 @@ export const allHotels = async (
       success: true,
       data: allHotels?.map((h) => ({
         id: h.id,
+        ownerId: h.owner_id,
         name: h.name,
         description: h.description,
         city: h.city,
@@ -217,7 +223,17 @@ export const allHotels = async (
         amenities: h.amenities,
         rating: h.rating,
         totalReviews: h.total_reviews,
-        minPricePerNight: h.rooms[0]?.price_per_night.toNumber() ?? null,
+        rooms: h.rooms.map(r => ({
+          id: r.id,
+          roomNumber: r.room_number,
+          roomType: r.room_type,
+          pricePerNight: r.price_per_night.toNumber(),
+          maxOccupancy: r.max_occupancy,
+        })),
+        minPricePerNight: h.rooms.reduce((min: number | null, r) => {
+          const price = r.price_per_night.toNumber();
+          return min === null || price < min ? price : min;
+        }, null as number | null),
       })),
       error: null,
     });
@@ -247,6 +263,18 @@ export const hotelInfo = async (
       },
       include: {
         rooms: true,
+        reviews: {
+          include: {
+            user: {
+              select: {
+                name: true
+              }
+            }
+          },
+          orderBy: {
+            created_at: 'desc'
+          }
+        }
       },
     });
 
@@ -274,8 +302,20 @@ export const hotelInfo = async (
           id: x.id,
           roomNumber: x.room_number,
           roomType: x.room_type,
-          pricePerNight: x.price_per_night,
+          pricePerNight: x.price_per_night.toNumber(),
           maxOccupancy: x.max_occupancy,
+        })),
+        reviews: hotel.reviews.map((r) => ({
+          id: r.id,
+          userName: r.user.name,
+          rating: r.rating,
+          title: r.title,
+          comment: r.comment,
+          cleanliness: r.cleanliness,
+          service: r.service,
+          location: r.location,
+          value: r.value,
+          createdAt: r.created_at,
         })),
       },
       error: null,

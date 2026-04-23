@@ -11,17 +11,19 @@ export const getBookings = async (
 ) => {
   const userId = req.id;
 
-  const statusSchema = z.enum(bookingStatus);
-  const status = statusSchema.safeParse(req.query.status);
-  if (!status.success) {
-    return;
-  }
-
+  const status = req.query.status as string | undefined;
+  
   try {
+    const where: any = {
+      user_id: userId!,
+    };
+
+    if (status && (Object.values(bookingStatus) as string[]).includes(status)) {
+      where.status = status;
+    }
+
     const bookings = await prisma.bookings.findMany({
-      where: {
-        user_id: userId!,
-      },
+      where,
       include: {
         hotel: {
           select: {
@@ -37,9 +39,7 @@ export const getBookings = async (
       },
     });
 
-    const filteredBookings = bookings.filter((b) => {
-      b.status !== status.data;
-    });
+    const filteredBookings = bookings;
 
     return res.status(200).json({
       success: true,
@@ -93,8 +93,7 @@ export const createBookings = async (
     now.setHours(0, 0, 0, 0);
     const checkOut = new Date(checkOutDate);
 
-    const total_nights =
-      (checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24);
+    const total_nights = Math.max(1, Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24)));
 
     if (checkIn <= now) {
       return res.status(400).json({
@@ -112,9 +111,9 @@ export const createBookings = async (
       });
     }
 
-    const booking = await prisma.bookings.findFirst({
+    const room = await prisma.rooms.findUnique({
       where: {
-        room_id: roomId,
+        id: roomId,
       },
       include: {
         hotel: {
@@ -123,23 +122,10 @@ export const createBookings = async (
             id: true,
           },
         },
-        room: {
-          select: {
-            price_per_night: true,
-          },
-        },
       },
     });
 
-    if (booking?.hotel.owner_id === userId) {
-      return res.status(403).json({
-        success: false,
-        data: null,
-        error: "FORBIDDEN",
-      });
-    }
-
-    if (!booking) {
+    if (!room) {
       return res.status(404).json({
         success: false,
         data: null,
@@ -147,7 +133,15 @@ export const createBookings = async (
       });
     }
 
-    if (booking?.guests! < guests) {
+    if (room.hotel.owner_id === userId) {
+      return res.status(403).json({
+        success: false,
+        data: null,
+        error: "FORBIDDEN",
+      });
+    }
+
+    if (room.max_occupancy < guests) {
       return res.status(400).json({
         success: false,
         data: null,
@@ -155,29 +149,39 @@ export const createBookings = async (
       });
     }
 
-    if (booking.status === bookingStatus.CONFIRMED) {
-      const exisitingCheckIn = new Date(booking.check_in_date);
-      const exisitingCheckOut = new Date(booking.check_out_date);
+    // Check for overlapping bookings
+    const overlappingBooking = await prisma.bookings.findFirst({
+      where: {
+        room_id: roomId,
+        status: bookingStatus.CONFIRMED,
+        OR: [
+          {
+            check_in_date: { lte: checkIn },
+            check_out_date: { gte: checkIn },
+          },
+          {
+            check_in_date: { lte: checkOut },
+            check_out_date: { gte: checkOut },
+          },
+        ],
+      },
+    });
 
-      const hasOverlap =
-        checkIn < exisitingCheckIn && checkOut > exisitingCheckOut;
-
-      if (hasOverlap) {
-        return res.status(400).json({
-          success: false,
-          data: null,
-          error: "ROOM_NOT_AVAILABLE",
-        });
-      }
+    if (overlappingBooking) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        error: "ROOM_NOT_AVAILABLE",
+      });
     }
 
-    const totalPrice = total_nights * booking.room.price_per_night.toNumber();
+    const totalPrice = total_nights * room.price_per_night.toNumber();
 
     const createdBooking = await prisma.bookings.create({
       data: {
         user_id: userId!,
         room_id: roomId,
-        hotel_id: booking.hotel.id,
+        hotel_id: room.hotel.id,
         check_in_date: checkIn,
         check_out_date: checkOut,
         guests: guests,
@@ -204,7 +208,11 @@ export const createBookings = async (
     });
   } catch (error) {
     console.log(error);
-    
+    return res.status(500).json({
+      success: false,
+      data: null,
+      error: "INTERNAL_ERROR",
+    });
   }
 };
 
@@ -276,5 +284,10 @@ export const cancel = async (
     });
   } catch (error) {
     console.log(error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      error: "INTERNAL_ERROR",
+    });
   }
 };

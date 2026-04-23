@@ -14,7 +14,7 @@ export const submitReview = async (req: Request, res: Response) => {
       error: "INVALID_REQUEST",
     });
   }
-  const { bookingId, rating, comment } = parsedData.data;
+  const { bookingId, rating, comment, title, cleanliness, service, location, value } = parsedData.data;
 
   try {
     const booking = await prisma.bookings.findUnique({
@@ -82,14 +82,19 @@ export const submitReview = async (req: Request, res: Response) => {
         hotel_id: booking.hotel_id,
         booking_id: bookingId,
         rating,
+        title,
         comment,
+        cleanliness,
+        service,
+        location,
+        value,
       },
     });
 
     const oldRating = booking?.hotel.rating!.toNumber();
     const totalReviews = booking?.hotel.total_reviews!;
 
-    const newRating = ((oldRating * totalReviews ) + rating) / totalReviews + 1;
+    const newRating = ((oldRating * totalReviews) + rating) / (totalReviews + 1);
 
     await prisma.hotels.update({
       where: {
@@ -108,5 +113,10 @@ export const submitReview = async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.log(error);
+    return res.status(500).json({
+      success: false,
+      data: null,
+      error: "INTERNAL_ERROR",
+    });
   }
 };
